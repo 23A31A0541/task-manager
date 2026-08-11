@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API = "http://localhost:5000/api";
+const API = "https://task-manager-backend-3xg1.onrender.com/api";
 
 function App() {
   const [page, setPage] = useState("login");
@@ -72,7 +72,7 @@ function App() {
       setPage("login");
     } catch (error) {
       console.error(error);
-      alert("Server connection failed");
+      alert("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -106,10 +106,10 @@ function App() {
       setToken(data.token);
       setPage("dashboard");
 
-      getTasks(data.token);
+      await getTasks(data.token);
     } catch (error) {
       console.error(error);
-      alert("Server connection failed");
+      alert("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -159,11 +159,13 @@ function App() {
     setTaskLoading(true);
 
     try {
-      const url = editingId
+      const isEditing = Boolean(editingId);
+
+      const url = isEditing
         ? `${API}/tasks/${editingId}`
         : `${API}/tasks`;
 
-      const method = editingId ? "PUT" : "POST";
+      const method = isEditing ? "PUT" : "POST";
 
       const response = await fetch(url, {
         method,
@@ -189,13 +191,34 @@ function App() {
         return;
       }
 
+      // Add new task to current list
+      if (!isEditing) {
+        if (data.task) {
+          setTasks((currentTasks) => [
+            ...currentTasks,
+            data.task
+          ]);
+        }
+      }
+
+      // Replace edited task in current list
+      if (isEditing) {
+        if (data.task) {
+          setTasks((currentTasks) =>
+            currentTasks.map((task) =>
+              task._id === data.task._id
+                ? data.task
+                : task
+            )
+          );
+        }
+      }
+
       setTaskTitle("");
       setEditingId(null);
-
-      await getTasks();
     } catch (error) {
       console.error(error);
-      alert("Server connection failed");
+      alert("Unable to connect to the server. Please try again.");
     } finally {
       setTaskLoading(false);
     }
@@ -234,10 +257,13 @@ function App() {
         return;
       }
 
-      await getTasks();
+      // Remove task immediately from UI
+      setTasks((currentTasks) =>
+        currentTasks.filter((task) => task._id !== id)
+      );
     } catch (error) {
       console.error(error);
-      alert("Server connection failed");
+      alert("Unable to connect to the server. Please try again.");
     }
   };
 
@@ -246,12 +272,15 @@ function App() {
   // =========================
   const toggleComplete = async (id) => {
     try {
-      const response = await fetch(`${API}/tasks/${id}/complete`, {
-        method: "PUT",
-        headers: {
-          Authorization: token
+      const response = await fetch(
+        `${API}/tasks/${id}/complete`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: token
+          }
         }
-      });
+      );
 
       const data = await response.json();
 
@@ -266,10 +295,19 @@ function App() {
         return;
       }
 
-      await getTasks();
+      // Replace the task immediately
+      if (data.task) {
+        setTasks((currentTasks) =>
+          currentTasks.map((task) =>
+            task._id === data.task._id
+              ? data.task
+              : task
+          )
+        );
+      }
     } catch (error) {
       console.error(error);
-      alert("Server connection failed");
+      alert("Unable to connect to the server. Please try again.");
     }
   };
 
@@ -345,7 +383,10 @@ function App() {
               required
             />
 
-            <button type="submit" disabled={loading}>
+            <button
+              type="submit"
+              disabled={loading}
+            >
               {loading ? "Logging in..." : "Login"}
             </button>
           </form>
@@ -417,7 +458,10 @@ function App() {
               required
             />
 
-            <button type="submit" disabled={loading}>
+            <button
+              type="submit"
+              disabled={loading}
+            >
               {loading ? "Creating..." : "Register"}
             </button>
           </form>
@@ -459,9 +503,7 @@ function App() {
       </header>
 
       <main>
-        {/* =========================
-            STATISTICS
-        ========================= */}
+        {/* STATISTICS */}
         <div className="stats">
           <div className="stat-card">
             <h3>Total Tasks</h3>
@@ -471,21 +513,23 @@ function App() {
           <div className="stat-card">
             <h3>Completed</h3>
             <p>
-              {tasks.filter((task) => task.completed).length}
+              {tasks.filter(
+                (task) => task.completed
+              ).length}
             </p>
           </div>
 
           <div className="stat-card">
             <h3>Pending</h3>
             <p>
-              {tasks.filter((task) => !task.completed).length}
+              {tasks.filter(
+                (task) => !task.completed
+              ).length}
             </p>
           </div>
         </div>
 
-        {/* =========================
-            ADD / UPDATE FORM
-        ========================= */}
+        {/* ADD / UPDATE FORM */}
         <form
           className="task-form"
           onSubmit={saveTask}
@@ -524,9 +568,7 @@ function App() {
           )}
         </form>
 
-        {/* =========================
-            TASKS
-        ========================= */}
+        {/* TASKS */}
         <div className="tasks">
           <div className="task-header">
             <h2>Your Tasks</h2>
@@ -539,7 +581,9 @@ function App() {
                     ? "active-filter"
                     : ""
                 }
-                onClick={() => setFilter("all")}
+                onClick={() =>
+                  setFilter("all")
+                }
               >
                 All
               </button>
@@ -551,7 +595,9 @@ function App() {
                     ? "active-filter"
                     : ""
                 }
-                onClick={() => setFilter("pending")}
+                onClick={() =>
+                  setFilter("pending")
+                }
               >
                 Pending
               </button>
@@ -563,7 +609,9 @@ function App() {
                     ? "active-filter"
                     : ""
                 }
-                onClick={() => setFilter("completed")}
+                onClick={() =>
+                  setFilter("completed")
+                }
               >
                 Completed
               </button>
